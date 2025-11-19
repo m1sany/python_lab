@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+    <html>
+    <head>
+        <title>JWT Login</title>
+        <style>
+
+            .hidden { display: none; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>JWT Аутентификация</h1>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">Имя пользователя:</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Пароль:</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+
+                <button type="submit">Получить JWT токен</button>
+            </form>
+
+            <div id="tokenResult" class="hidden">
+                <div class="token-display">
+                    <strong>JWT Token:</strong><br>
+                    <span id="jwtToken"></span>
+                </div>
+
+            </div>
+
+            <div id="errorResult" class="hidden">
+                <div style="background: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px;">
+                    <strong>❌ Ошибка аутентификации!</strong>
+                    <p id="errorMessage"></p>
+                </div>
+                <div class="nav-links">
+                    <a href="#" onclick="location.reload()" class="nav-link">↩️ Попробовать снова</a>
+                </div>
+            </div>
+
+            <div class="user-credentials">
+                <h4>Тестовые учетные данные:</h4>
+                <p><strong>admin / password123</strong></p>
+                <p><strong>user / user123</strong></p>
+                <p><strong>test / test123</strong></p>
+            </div>
+
+
+        </div>
+
+        <script>
+            document.getElementById('loginForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+
+                const formData = {
+                    username: document.getElementById('username').value,
+                    password: document.getElementById('password').value
+                };
+
+                try {
+                    const response = await fetch('/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify(formData)
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        document.getElementById('jwtToken').textContent = data.access_token;
+                        document.getElementById('tokenResult').classList.remove('hidden');
+                        document.getElementById('errorResult').classList.add('hidden');
+
+                        // Сохраняем токен в localStorage
+                        localStorage.setItem('jwt_token', data.access_token);
+                    } else {
+                        const errorData = await response.json();
+                        document.getElementById('errorMessage').textContent = errorData.detail || 'Ошибка аутентификации';
+                        document.getElementById('tokenResult').classList.add('hidden');
+                        document.getElementById('errorResult').classList.remove('hidden');
+                    }
+                } catch (error) {
+                    document.getElementById('errorMessage').textContent = 'Ошибка сети: ' + error.message;
+                    document.getElementById('tokenResult').classList.add('hidden');
+                    document.getElementById('errorResult').classList.remove('hidden');
+                }
+            });
+
+            async function testProtectedEndpoint() {
+                const token = localStorage.getItem('jwt_token');
+                if (!token) {
+                    alert('Токен не найден');
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/add-film', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        },
+                        body: new URLSearchParams({
+                            'name': 'Тестовый фильм',
+                            'director': 'Тестовый режиссер',
+                            'year': '2024',
+                            'is_oscar_winner': 'true'
+                        })
+                    });
+
+                    if (response.ok) {
+                        alert('✅ Защищенный endpoint работает! Фильм добавлен.');
+                    } else {
+                        const error = await response.json();
+                        alert('❌ Ошибка: ' + error.detail);
+                    }
+                } catch (error) {
+                    alert('❌ Ошибка сети: ' + error.message);
+                }
+            }
+
+            // Проверяем наличие токена при загрузке страницы
+            window.addEventListener('load', function() {
+                const token = localStorage.getItem('jwt_token');
+                if (token) {
+                    document.getElementById('jwtToken').textContent = token;
+                    document.getElementById('tokenResult').classList.remove('hidden');
+                }
+            });
+        </script>
+    </body>
+    </html>

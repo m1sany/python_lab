@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Добавить фильм (JWT)</title>
+
+</head>
+<body>
+    <div class="container">
+        <h1>Добавить фильм (JWT защищено)</h1>
+
+        <div id="authStatus" class="error">
+            Для добавления фильма необходимо получить JWT токен
+        </div>
+
+        <form id="addFilmForm" enctype="multipart/form-data">
+            <!-- Текстовые поля -->
+            <div class="form-group">
+                <label for="name">Название фильма:</label>
+                <input type="text" id="name" name="name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="director">Режиссер:</label>
+                <input type="text" id="director" name="director" required>
+            </div>
+
+            <!-- Числовое поле -->
+            <div class="form-group">
+                <label for="year">Год выпуска:</label>
+                <input type="number" id="year" name="year" min="1900" max="2030" required>
+            </div>
+
+            <!-- Логическое поле -->
+            <div class="form-group">
+                <label for="is_oscar_winner">Лауреат Оскара:</label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="is_oscar_winner" name="is_oscar_winner" value="true">
+                    <label for="is_oscar_winner">Да</label>
+                </div>
+            </div>
+
+            <!-- Поля для загрузки файлов -->
+            <div class="form-group">
+                <label for="description_file">Файл с описанием фильма (текстовый файл):</label>
+                <input type="file" id="description_file" name="description_file" accept=".txt,.pdf,.doc,.docx">
+            </div>
+
+            <div class="form-group">
+                <label for="poster">Обложка фильма (изображение):</label>
+                <input type="file" id="poster" name="poster" accept="image/*">
+            </div>
+
+            <button type="submit" id="submitBtn" disabled>Добавить фильм (требуется JWT)</button>
+        </form>
+
+        <div id="resultMessage"></div>
+    </div>
+
+    <script>
+        // Проверяем наличие токена при загрузке
+        window.addEventListener('load', function() {
+            const token = localStorage.getItem('jwt_token');
+            const authStatus = document.getElementById('authStatus');
+            const submitBtn = document.getElementById('submitBtn');
+
+            if (token) {
+                authStatus.innerHTML = 'Вы авторизованы с JWT токеном';
+                authStatus.className = 'success';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Добавить фильм';
+            }
+        });
+
+        document.getElementById('addFilmForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const token = localStorage.getItem('jwt_token');
+            if (!token) {
+                alert('JWT токен не найден. Пожалуйста, авторизуйтесь.');
+                window.location.href = '/login-page';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('name', document.getElementById('name').value);
+            formData.append('director', document.getElementById('director').value);
+            formData.append('year', document.getElementById('year').value);
+            formData.append('is_oscar_winner', document.getElementById('is_oscar_winner').checked);
+
+            // Добавляем файлы
+            const descriptionFile = document.getElementById('description_file').files[0];
+            const posterFile = document.getElementById('poster').files[0];
+
+            if (descriptionFile) {
+                formData.append('description_file', descriptionFile);
+            }
+
+            if (posterFile) {
+                formData.append('poster', posterFile);
+            }
+
+            try {
+                const response = await fetch('/add-film', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    },
+                    body: formData
+                });
+
+                const resultDiv = document.getElementById('resultMessage');
+
+                if (response.ok) {
+                    const data = await response.json();
+
+                    let filmHtml = `
+                        <div class="success">
+                            <strong>✅ Фильм успешно добавлен!</strong>
+                            <p>Название: ${data.film.name}</p>
+                            <p>Режиссер: ${data.film.director}</p>
+                            <p>Год: ${data.film.year}</p>
+                            <p>Оскар: ${data.film.is_oscar_winner ? '🏆 Да' : '❌ Нет'}</p>
+                    `;
+
+                    if (data.film.poster_url) {
+                        filmHtml += `<p><strong>Обложка:</strong></p>
+                                    <img src="${data.film.poster_url}" alt="Обложка фильма" style="max-width: 200px;">`;
+                    }
+
+                    if (data.film.description_file_url) {
+                        filmHtml += `<p><strong>Файл описания:</strong> <a href="${data.film.description_file_url}" target="_blank">Скачать</a></p>`;
+                    }
+
+                    filmHtml += `</div>`;
+
+                    resultDiv.innerHTML = filmHtml;
+                    document.getElementById('addFilmForm').reset();
+                } else {
+                    const errorData = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            <strong>❌ Ошибка!</strong>
+                            <p>${errorData.detail || 'Неизвестная ошибка'}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                const resultDiv = document.getElementById('resultMessage');
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <strong>❌ Ошибка сети!</strong>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
